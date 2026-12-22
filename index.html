@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Árbol de Regalos</title>
+  <style>
+    :root { --bg: #0f172a; --card: #1e293b; --txt: #f8fafc; --accent: #22c55e; --muted: #94a3b8; }
+    * { box-sizing: border-box; font-family: system-ui, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--txt); display: grid; place-items: center; min-height: 100vh; padding: 16px; }
+    .app { width: 100%; max-width: 440px; background: var(--card); border-radius: 18px; padding: 20px; box-shadow: 0 20px 50px rgba(0,0,0,.45); }
+    .ig-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: 14px; color: var(--muted); }
+    .tree-box { background: linear-gradient(180deg, #14532d, #052e16); border-radius: 14px; padding: 28px 16px; text-align: center; margin-bottom: 16px; }
+    .tree { font-size: 72px; line-height: 1; }
+    h1 { margin: 10px 0 4px; font-size: 20px; }
+    p.sub { margin: 0; color: var(--muted); font-size: 14px; }
+    input, textarea, button { width: 100%; border-radius: 10px; border: 1px solid #334155; padding: 11px 12px; font-size: 14px; margin-top: 8px; }
+    input, textarea { background: #0f172a; color: var(--txt); }
+    button { background: var(--accent); color: #052e16; font-weight: 700; border: none; cursor: pointer; }
+    button.sec { background: #334155; color: var(--txt); }
+    .row { display: flex; gap: 8px; }
+    .modal { display: none; margin-top: 14px; padding-top: 14px; border-top: 1px solid #334155; }
+    .modal.open { display: block; }
+    .msg { background: #0f172a; border-radius: 10px; padding: 10px; margin-top: 8px; font-size: 14px; }
+    .msg small { color: var(--muted); display: block; margin-bottom: 4px; }
+    .status { margin-top: 10px; font-size: 13px; color: #86efac; min-height: 18px; }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div class="ig-top">
+      <span>🎄 Déjame un regalo</span>
+      <span id="slugTag">@perro</span>
+    </div>
+
+    <div class="tree-box">
+      <div class="tree">🎄</div>
+      <h1 id="tituloArbol">Árbol de <span id="nombreDueno">perro</span></h1>
+      <p class="sub">Se abre el 25 de diciembre</p>
+    </div>
+
+    <form id="formRegalo">
+      <input id="remitente" placeholder="Tu nombre o apodo" required />
+      <textarea id="mensaje" rows="3" placeholder="Escribe tu regalo / carta..." required></textarea>
+      <button type="submit">Dejar regalo</button>
+    </form>
+
+    <div class="row">
+      <button type="button" class="sec" id="btnHacerTuyo">Haz el tuyo</button>
+      <button type="button" class="sec" id="btnAbrir">Abrir el 25</button>
+    </div>
+
+    <div id="estado" class="status"></div>
+
+    <section id="panelCrear" class="modal">
+      <strong>Crea tu propio árbol</strong>
+      <input id="nuevoSlug" placeholder="Usuario en el link (ej: maria)" required />
+      <input id="nuevoNombre" placeholder="Nombre visible (ej: María)" required />
+      <input id="nuevaClave" type="password" placeholder="Tu clave secreta para el 25" required />
+      <button type="button" id="btnGuardarArbol">Crear y copiar link</button>
+    </section>
+
+    <section id="panelAbrir" class="modal">
+      <strong>Abrir regalos</strong>
+      <input id="claveAbrir" type="password" placeholder="Tu clave secreta" />
+      <button type="button" id="btnVerRegalos">Ver mis regalos</button>
+      <div id="listaRegalos"></div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    const SUPABASE_URL = "https://pyjfyftlmectjoxzgqfu.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_CrprYMiSsPSnCLnBIU__Qg_6MKqu3nL";
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const params = new URLSearchParams(window.location.search);
+    const slugActual = (params.get("para") || "perro").toLowerCase().replace(/[^a-z0-9-]/g, "");
+    const estado = document.getElementById("estado");
+
+    document.getElementById("slugTag").textContent = "@" + slugActual;
+    document.getElementById("nombreDueno").textContent = slugActual;
+
+    async function cargarDueno() {
+      const { data } = await db.from("arboles").select("nombre").eq("slug", slugActual).maybeSingle();
+      if (data?.nombre) document.getElementById("nombreDueno").textContent = data.nombre;
+    }
+    cargarDueno();
+
+    document.getElementById("formRegalo").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const remitente = document.getElementById("remitente").value.trim();
+      const mensaje = document.getElementById("mensaje").value.trim();
+      const { error } = await db.from("regalos").insert([{ arbol_slug: slugActual, remitente, mensaje }]);
+      if (error) return (estado.textContent = "Error: " + error.message);
+      e.target.reset();
+      estado.textContent = "¡Regalo guardado! Se abrirá el 25.";
+    });
+
+    document.getElementById("btnHacerTuyo").onclick = () => {
+      document.getElementById("panelCrear").classList.toggle("open");
+      document.getElementById("panelAbrir").classList.remove("open");
+    };
+
+    document.getElementById("btnAbrir").onclick = () => {
+      document.getElementById("panelAbrir").classList.toggle("open");
+      document.getElementById("panelCrear").classList.remove("open");
+    };
+
+    document.getElementById("btnGuardarArbol").onclick = async () => {
+      const slug = document.getElementById("nuevoSlug").value.toLowerCase().replace(/[^a-z0-9-]/g, "");
+      const nombre = document.getElementById("nuevoNombre").value.trim();
+      const clave = document.getElementById("nuevaClave").value;
+      if (!slug || !nombre || !clave) return (estado.textContent = "Completa los 3 campos.");
+
+      const { error } = await db.from("arboles").insert([{ slug, nombre, clave }]);
+      if (error) return (estado.textContent = "Ese usuario ya existe o hubo un error.");
+
+      const link = `${location.origin}${location.pathname}?para=${slug}`;
+      await navigator.clipboard?.writeText(link).catch(() => {});
+      estado.textContent = "Listo. Link: " + link;
+    };
+
+    document.getElementById("btnVerRegalos").onclick = async () => {
+      const clave = document.getElementById("claveAbrir").value;
+      const { data, error } = await db.rpc("ver_regalos", { p_slug: slugActual, p_clave: clave });
+      const lista = document.getElementById("listaRegalos");
+      if (error) return (lista.innerHTML = `<div class="msg">${error.message}</div>`);
+      if (!data?.length) return (lista.innerHTML = `<div class="msg">Aún no hay regalos.</div>`);
+      lista.innerHTML = data.map(r => `<div class="msg"><small>${r.remitente}</small>${r.mensaje}</div>`).join("");
+    };
+  </script>
+</body>
+</html>
