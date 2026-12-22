@@ -54,6 +54,8 @@ section{margin-top:18px;animation:entra .4s}
 .nota{font-size:12px;color:var(--gris);text-align:center}
 .fiesta{position:fixed;left:50%;top:55%;font-size:24px;pointer-events:none;z-index:9}
 @media (prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}#nieve{display:none}}
+#link{font-size:13px}
+#lienzo{display:block;width:62%;margin:12px auto 0;aspect-ratio:9/16;border-radius:18px;box-shadow:0 10px 30px #0005}
 </style>
 </head>
 <body>
@@ -81,6 +83,20 @@ section{margin-top:18px;animation:entra .4s}
     </div>
     <button type="button" id="btnGuardame" class="propio" hidden>Guárdame 💾</button>
 
+    <button type="button" id="btnCompartir" class="propio" hidden>Comparte tu árbol ✨</button>
+
+    <section id="compartir" hidden>
+      <h2>Comparte tu árbol</h2>
+      <p class="nota">Cualquiera puede dejarte un regalo. Solo tú, con tu contraseña, los abres el 25.</p>
+      <input id="link" readonly aria-label="Link de tu árbol">
+      <button type="button" id="btnCopiar">Copiar link</button>
+      <p class="nota">Pégalo en el sticker de enlace de tu historia.</p>
+      <button type="button" class="sec" id="btnEnviar">Enviar link</button>
+      <h2 style="margin-top:18px">Para tu estado o historia</h2>
+      <canvas id="lienzo" width="1080" height="1920" role="img" aria-label="Vista previa de tu imagen"></canvas>
+      <button type="button" id="btnImagen">Descargar imagen</button>
+    </section>
+
     <section id="guardado" hidden>
       <h2>Vuelve el 25</h2>
       <a id="wsp" class="btn" target="_blank" rel="noopener">Guardar en WhatsApp</a>
@@ -94,7 +110,7 @@ section{margin-top:18px;animation:entra .4s}
         <input id="nuevoSlug" placeholder="Usuario de Instagram (@)" maxlength="31" autocapitalize="none" autocomplete="username" required>
         <input id="nuevoNombre" placeholder="Nombre visible (ej. Juan)" maxlength="40" required>
         <input id="nuevaClave" type="password" placeholder="Contraseña (mínimo 6)" minlength="6" maxlength="64" autocomplete="new-password" required>
-        <p class="nota">Anótala: no se puede recuperar. No uses la de tu Instagram.</p>
+        <p class="nota">Anótala: no se puede recuperar. con esto ves tus regalos </p>
         <button>Crear mi árbol</button>
       </form>
     </section>
@@ -119,6 +135,7 @@ const APERTURA = Date.parse("2026-12-25T00:00:00-05:00");
 // Se acepta "-" al leer para no romper links antiguos
 const slug = (new URLSearchParams(location.search).get("para") || "perro").toLowerCase().replace(/^@/, "").replace(/[^a-z0-9._-]/g, "");
 let slugGuardar = slug, total = 0;
+let nombreActual = "", compartido = { slug, nombre: "" };
 
 const linkDe = s => `${location.origin}${location.pathname}?para=${encodeURIComponent(s)}`;
 const avisar = t => $("estado").textContent = t;
@@ -183,6 +200,7 @@ async function cargar() {
   if (error) return avisar("No se pudo cargar el árbol. Recarga la página.");
   if (!data.length) return avisar(`El árbol @${slug} no existe. Revisa el link o crea el tuyo.`);
   $("titulo").textContent = "Árbol de " + data[0].nombre;
+  nombreActual = data[0].nombre;
   total = Number(data[0].total);
   pintarTotal();
   $("formRegalo").hidden = false;
@@ -217,12 +235,14 @@ alEnviar("formCrear", async form => {
   if (!nuevo) return avisar("Escribe un usuario de Instagram válido.");
   const { error } = await db.rpc("crear_arbol", { p_slug: nuevo, p_nombre: $("nuevoNombre").value, p_clave: $("nuevaClave").value });
   if (error) return avisar(error.message);
-  form.reset();
   $("panelCrear").hidden = true;
+  const nombreNuevo = $("nuevoNombre").value.trim() || $("nuevoNombre").defaultValue;
   slugGuardar = nuevo;
   recordar(nuevo);
   $("irNuevo").href = linkDe(nuevo);
+  form.reset();
   fiesta();
+  abrirCompartir(nuevo, nombreNuevo);
   mostrarGuardado();
   avisar(`Árbol de @${nuevo} creado. Ahora guárdalo.`);
 });
@@ -259,6 +279,73 @@ $("btnIcs").onclick = () => {
   a.download = "arbol-de-regalos.ics";
   a.click();
 };
+
+async function abrirCompartir(s, nombre) {
+  compartido = { slug: s, nombre };
+  $("link").value = linkDe(s);
+  $("compartir").hidden = false;
+  try { await Promise.all([document.fonts.load('700 100px "Mountains of Christmas"'), document.fonts.load('800 50px Nunito')]); } catch {}
+  dibujar();
+}
+
+function dibujar() {
+  const x = $("lienzo").getContext("2d"), { slug: s, nombre } = compartido;
+  const fondo = x.createLinearGradient(0, 0, 0, 1920);
+  fondo.addColorStop(0, "#0b1033"); fondo.addColorStop(.6, "#3a2370"); fondo.addColorStop(1, "#8a2f66");
+  x.fillStyle = fondo; x.fillRect(0, 0, 1080, 1920);
+  const circulo = (cx, cy, r, c) => { x.fillStyle = c; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); };
+  for (let i = 0; i < 130; i++) circulo((i * 667) % 1080, (i * 1013) % 1920, 2 + i % 5, "#ffffff88");
+  const forma = (c, p) => { x.fillStyle = c; x.beginPath(); p.forEach(([a, b]) => x.lineTo(a, b)); x.fill(); };
+  forma("#7a4a35", [[495, 1180], [585, 1180], [585, 1270], [495, 1270]]);
+  forma("#0f7a5a", [[540, 760], [880, 1200], [200, 1200]]);
+  forma("#159a6e", [[540, 610], [800, 990], [280, 990]]);
+  forma("#22b581", [[540, 470], [710, 760], [370, 760]]);
+  [[500, 650], [590, 720], [440, 900], [560, 870], [660, 940], [340, 1140], [480, 1090], [620, 1150], [750, 1120]]
+    .forEach(([a, b], i) => circulo(a, b, 25, ["#ff4d6d", "#ffd166", "#fff", "#7fd8ff"][i % 4]));
+  x.textAlign = "center";
+  const texto = (t, y, px, c = "#fff", fuente = "Nunito, sans-serif", peso = 800) => {
+    x.fillStyle = c;
+    do x.font = `${peso} ${px}px ${fuente}`; while (x.measureText(t).width > 960 && --px > 18);
+    x.fillText(t, 540, y);
+  };
+  const navidad = '"Mountains of Christmas", cursive';
+  texto("Mi regalo", 270, 170, "#ffd166", navidad, 700);
+  texto("★", 485, 110, "#ffd166");
+  texto("Árbol de " + nombre, 1420, 100, "#fff", navidad, 700);
+  texto("@" + s, 1500, 52, "#ffb3c6");
+  texto("Déjame un regalo. Lo abro el 25 🎁", 1610, 46);
+  texto(linkDe(s).replace(/^https?:\/\//, ""), 1730, 40, "#ffd166");
+}
+
+async function copiar() {
+  try {
+    await navigator.clipboard.writeText($("link").value);
+    avisar("Link copiado ✓");
+  } catch {
+    $("link").select();
+    avisar("No se pudo copiar solo. Mantén presionado el link y cópialo.");
+  }
+}
+
+$("btnCompartir").onclick = () => abrirCompartir(slug, nombreActual);
+$("btnCopiar").onclick = copiar;
+$("btnEnviar").onclick = async () => {
+  const url = $("link").value, text = "Déjame un regalo en mi árbol 🎄";
+  if (!navigator.share) {
+    await copiar();
+    window.open("https://wa.me/?text=" + encodeURIComponent(`${text} ${url}`), "_blank", "noopener");
+    return;
+  }
+  try { await navigator.share({ title: "Árbol de Regalos", text, url }); }
+  catch (e) { if (e.name !== "AbortError") copiar(); }
+};
+$("btnImagen").onclick = () => $("lienzo").toBlob(blob => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `mi-regalo-${compartido.slug}.png`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
 
 document.querySelectorAll("[data-panel]").forEach(b => b.onclick = () => {
   for (const id of ["panelCrear", "panelAbrir"]) $(id).hidden = id !== b.dataset.panel || !$(id).hidden;
