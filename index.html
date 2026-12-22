@@ -108,7 +108,7 @@ section{margin-top:18px;animation:entra .4s}
       <form id="formCrear">
         <h2>Crea tu árbol</h2>
         <input id="nuevoSlug" placeholder="Usuario de Instagram (@)" maxlength="31" autocapitalize="none" autocomplete="username" required>
-        <input id="nuevoNombre" placeholder="Nombre visible (ej. Juan)" maxlength="40" required>
+        <input id="nuevoNombre" placeholder="Nombre visible (ej. Lucas)" maxlength="40" required>
         <input id="nuevaClave" type="password" placeholder="Contraseña (mínimo 6)" minlength="6" maxlength="64" autocomplete="new-password" required>
         <p class="nota">Anótala: no se puede recuperar. con esto ves tus regalos </p>
         <button>Crear mi árbol</button>
@@ -133,7 +133,7 @@ const db = supabase.createClient("https://pyjfyftlmectjoxzgqfu.supabase.co", "sb
 const $ = id => document.getElementById(id);
 const APERTURA = Date.parse("2026-12-25T00:00:00-05:00");
 // Se acepta "-" al leer para no romper links antiguos
-const slug = (new URLSearchParams(location.search).get("para") || "perro").toLowerCase().replace(/^@/, "").replace(/[^a-z0-9._-]/g, "");
+const slug = (new URLSearchParams(location.search).get("para") || "ig").toLowerCase().replace(/^@/, "").replace(/[^a-z0-9._-]/g, "");
 let slugGuardar = slug, total = 0;
 let nombreActual = "", compartido = { slug, nombre: "" };
 
