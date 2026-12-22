@@ -56,12 +56,14 @@ section{margin-top:18px;animation:entra .4s}
 @media (prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}#nieve{display:none}}
 #link{font-size:13px}
 #lienzo{display:block;width:62%;margin:12px auto 0;aspect-ratio:9/16;border-radius:18px;box-shadow:0 10px 30px #0005}
+#handle:empty::before{display:none}
+header{min-height:54px}
 </style>
 </head>
 <body>
 <div id="nieve" aria-hidden="true"></div>
 <main>
-  <header><span id="total"></span></header>
+  <header><span id="handle"></span><span id="total"></span></header>
   <div class="escena">
     <svg viewBox="0 0 300 300" role="img" aria-label="Árbol con un adorno por cada regalo"><ellipse cx="150" cy="292" rx="140" ry="9" fill="#e8f1ff"/><path fill="#7a4a35" d="M137 250h26v40h-26z"/><path fill="#0f7a5a" d="M150 120 250 260Q150 232 50 260Z"/><path fill="#159a6e" d="M150 75 225 188Q150 162 75 188Z"/><path fill="#22b581" d="M150 35 198 115Q150 96 102 115Z"/><circle class="luz" cx="128" cy="88" r="3.5" fill="#ffd166" style="animation-delay:-0.00s"/><circle class="luz" cx="150" cy="96" r="3.5" fill="#ff7b9c" style="animation-delay:-0.23s"/><circle class="luz" cx="172" cy="90" r="3.5" fill="#7fe7ff" style="animation-delay:-0.46s"/><circle class="luz" cx="106" cy="148" r="3.5" fill="#7fe7ff" style="animation-delay:-0.69s"/><circle class="luz" cx="130" cy="160" r="3.5" fill="#ffd166" style="animation-delay:-0.92s"/><circle class="luz" cx="156" cy="164" r="3.5" fill="#ff7b9c" style="animation-delay:-1.15s"/><circle class="luz" cx="184" cy="154" r="3.5" fill="#ffd166" style="animation-delay:-1.38s"/><circle class="luz" cx="78" cy="218" r="3.5" fill="#ff7b9c" style="animation-delay:-1.61s"/><circle class="luz" cx="108" cy="232" r="3.5" fill="#7fe7ff" style="animation-delay:-1.84s"/><circle class="luz" cx="140" cy="238" r="3.5" fill="#ffd166" style="animation-delay:-2.07s"/><circle class="luz" cx="172" cy="236" r="3.5" fill="#ff7b9c" style="animation-delay:-2.30s"/><circle class="luz" cx="204" cy="228" r="3.5" fill="#7fe7ff" style="animation-delay:-2.53s"/><circle class="luz" cx="228" cy="214" r="3.5" fill="#ffd166" style="animation-delay:-2.76s"/><path class="estrella" fill="#ffd166" d="m150 12 7 16 18 2-13 12 4 18-16-9-16 9 4-18-13-12 18-2z"/><g id="adornos"></g><g><rect x="62" y="264" width="38" height="28" rx="4" fill="#e0315f"/><path fill="#ffd166" d="M78.0 264h6v28h-6z"/><circle cx="76.0" cy="261" r="5" fill="#ffd166"/><circle cx="86.0" cy="261" r="5" fill="#ffd166"/></g><g><rect x="108" y="274" width="28" height="18" rx="4" fill="#7a5cff"/><path fill="#fff" d="M119.0 274h6v18h-6z"/><circle cx="117.0" cy="271" r="5" fill="#fff"/><circle cx="127.0" cy="271" r="5" fill="#fff"/></g><g><rect x="196" y="260" width="42" height="32" rx="4" fill="#ffb02e"/><path fill="#e0315f" d="M214.0 260h6v32h-6z"/><circle cx="212.0" cy="257" r="5" fill="#e0315f"/><circle cx="222.0" cy="257" r="5" fill="#e0315f"/></g></svg>
     <h1 id="titulo">Árbol de Regalos</h1>
@@ -74,7 +76,7 @@ section{margin-top:18px;animation:entra .4s}
       <input id="remitente" placeholder="Tu nombre o apodo" maxlength="40" required>
       <textarea id="mensaje" rows="4" placeholder="Escribe tu carta" maxlength="500" required></textarea>
       <button>Dejar regalo 🎁</button>
-      <p class="nota">Se lee a partir del 25 de diciembre.</p>
+      <p class="nota">Se lee a partir del 25 de diciembre. </p>
     </form>
 
     <div class="fila">
@@ -108,9 +110,9 @@ section{margin-top:18px;animation:entra .4s}
       <form id="formCrear">
         <h2>Crea tu árbol</h2>
         <input id="nuevoSlug" placeholder="Usuario de Instagram (@)" maxlength="31" autocapitalize="none" autocomplete="username" required>
-        <input id="nuevoNombre" placeholder="Nombre visible (ej. Lucas)" maxlength="40" required>
+        <input id="nuevoNombre" placeholder="Nombre visible (para el arbol )" maxlength="40" required>
         <input id="nuevaClave" type="password" placeholder="Contraseña (mínimo 6)" minlength="6" maxlength="64" autocomplete="new-password" required>
-        <p class="nota">Anótala: no se puede recuperar. con esto ves tus regalos </p>
+        <p class="nota">Anótala: no se puede recuperar. No uses la de tu Instagram.</p>
         <button>Crear mi árbol</button>
       </form>
     </section>
@@ -133,7 +135,7 @@ const db = supabase.createClient("https://pyjfyftlmectjoxzgqfu.supabase.co", "sb
 const $ = id => document.getElementById(id);
 const APERTURA = Date.parse("2026-12-25T00:00:00-05:00");
 // Se acepta "-" al leer para no romper links antiguos
-const slug = (new URLSearchParams(location.search).get("para") || "ig").toLowerCase().replace(/^@/, "").replace(/[^a-z0-9._-]/g, "");
+const slug = (new URLSearchParams(location.search).get("para") || "perro").toLowerCase().replace(/^@/, "").replace(/[^a-z0-9._-]/g, "");
 let slugGuardar = slug, total = 0;
 let nombreActual = "", compartido = { slug, nombre: "" };
 
@@ -189,7 +191,6 @@ cuenta();
 setInterval(cuenta, 1000);
 
 async function cargar() {
-  $("handle").textContent = "@" + slug;
   const mio = leer();
   if (mio && mio !== slug) {
     $("miArbol").href = linkDe(mio);
@@ -201,6 +202,7 @@ async function cargar() {
   if (!data.length) return avisar(`El árbol @${slug} no existe. Revisa el link o crea el tuyo.`);
   $("titulo").textContent = "Árbol de " + data[0].nombre;
   nombreActual = data[0].nombre;
+  $("handle").textContent = "@" + slug;
   total = Number(data[0].total);
   pintarTotal();
   $("formRegalo").hidden = false;
