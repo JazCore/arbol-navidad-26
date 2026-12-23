@@ -48,7 +48,7 @@ button:disabled{opacity:.6;cursor:wait}
 section{margin-top:18px;animation:entra .4s}
 [hidden]{display:none!important}
 .fila{display:flex;gap:8px}
-#estado{position:sticky;bottom:0;background:var(--oro);padding:12px 16px;font-weight:700;text-align:center;overflow-wrap:anywhere}
+#estado{position:fixed;left:12px;right:12px;bottom:14px;max-width:420px;margin:auto;z-index:10;background:var(--oro);padding:12px 16px;border-radius:14px;box-shadow:0 8px 24px #0006;font-weight:700;text-align:center;overflow-wrap:anywhere}
 #estado:empty{display:none}
 .carta{background:#fff;border:2px dashed #f3a9bb;border-radius:16px;padding:12px 14px;margin-top:12px;white-space:pre-wrap;overflow-wrap:anywhere;animation:entra .6s backwards}
 .nota{font-size:12px;color:var(--gris);text-align:center}
@@ -58,6 +58,7 @@ section{margin-top:18px;animation:entra .4s}
 #lienzo{display:block;width:62%;margin:12px auto 0;aspect-ratio:9/16;border-radius:18px;box-shadow:0 10px 30px #0005}
 #handle:empty::before{display:none}
 header{min-height:54px}
+#foto{display:block;width:62%;margin:12px auto 0;border-radius:14px}
 </style>
 </head>
 <body>
@@ -76,7 +77,7 @@ header{min-height:54px}
       <input id="remitente" placeholder="Tu nombre o apodo" maxlength="40" required>
       <textarea id="mensaje" rows="4" placeholder="Escribe tu carta" maxlength="500" required></textarea>
       <button>Dejar regalo 🎁</button>
-      <p class="nota">Se lee a partir del 25 de diciembre. </p>
+      <p class="nota">Se lee a partir del 25 de diciembre. El administrador del sitio puede ver los mensajes.</p>
     </form>
 
     <div class="fila">
@@ -97,6 +98,7 @@ header{min-height:54px}
       <h2 style="margin-top:18px">Para tu estado o historia</h2>
       <canvas id="lienzo" width="1080" height="1920" role="img" aria-label="Vista previa de tu imagen"></canvas>
       <button type="button" id="btnImagen">Descargar imagen</button>
+      <img id="foto" alt="Tu imagen para la historia" hidden>
     </section>
 
     <section id="guardado" hidden>
@@ -110,7 +112,7 @@ header{min-height:54px}
       <form id="formCrear">
         <h2>Crea tu árbol</h2>
         <input id="nuevoSlug" placeholder="Usuario de Instagram (@)" maxlength="31" autocapitalize="none" autocomplete="username" required>
-        <input id="nuevoNombre" placeholder="Nombre visible (para el arbol )" maxlength="40" required>
+        <input id="nuevoNombre" placeholder="Nombre visible (ej. Juan)" maxlength="40" required>
         <input id="nuevaClave" type="password" placeholder="Contraseña (mínimo 6)" minlength="6" maxlength="64" autocomplete="new-password" required>
         <p class="nota">Anótala: no se puede recuperar. No uses la de tu Instagram.</p>
         <button>Crear mi árbol</button>
@@ -140,7 +142,12 @@ let slugGuardar = slug, total = 0;
 let nombreActual = "", compartido = { slug, nombre: "" };
 
 const linkDe = s => `${location.origin}${location.pathname}?para=${encodeURIComponent(s)}`;
-const avisar = t => $("estado").textContent = t;
+let reloj;
+const avisar = t => {
+  $("estado").textContent = t;
+  clearTimeout(reloj);
+  reloj = setTimeout(() => $("estado").textContent = "", 6000);
+};
 const leer = () => { try { return localStorage.getItem("miArbol"); } catch { return null; } };
 const recordar = s => { try { localStorage.setItem("miArbol", s); } catch {} };
 
@@ -320,13 +327,18 @@ function dibujar() {
 }
 
 async function copiar() {
-  try {
-    await navigator.clipboard.writeText($("link").value);
-    avisar("Link copiado ✓");
-  } catch {
-    $("link").select();
-    avisar("No se pudo copiar solo. Mantén presionado el link y cópialo.");
+  const campo = $("link");
+  let ok = false;
+  try { await navigator.clipboard.writeText(campo.value); ok = true; }
+  catch {
+    // respaldo para navegadores internos (Instagram, WhatsApp)
+    campo.focus();
+    campo.setSelectionRange(0, campo.value.length);
+    ok = document.execCommand("copy");
   }
+  $("btnCopiar").textContent = ok ? "¡Copiado! ✓" : "Mantén presionado el link";
+  setTimeout(() => $("btnCopiar").textContent = "Copiar link", 2500);
+  avisar(ok ? "Link copiado ✓" : "Mantén presionado el link y elige Copiar.");
 }
 
 $("btnCompartir").onclick = () => abrirCompartir(slug, nombreActual);
@@ -341,12 +353,25 @@ $("btnEnviar").onclick = async () => {
   try { await navigator.share({ title: "Árbol de Regalos", text, url }); }
   catch (e) { if (e.name !== "AbortError") copiar(); }
 };
-$("btnImagen").onclick = () => $("lienzo").toBlob(blob => {
+$("btnImagen").onclick = () => $("lienzo").toBlob(async blob => {
+  if (!blob) return avisar("No se pudo crear la imagen.");
+  const nombre = `mi-regalo-${compartido.slug}.png`;
+  const archivo = new File([blob], nombre, { type: "image/png" });
+  // en el celular, el menú de compartir permite guardarla en la galería
+  if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [archivo] })) {
+    try { return await navigator.share({ files: [archivo] }); }
+    catch (e) { if (e.name === "AbortError") return; }
+  }
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `mi-regalo-${compartido.slug}.png`;
+  a.download = nombre;
+  document.body.append(a);
   a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  a.remove();
+  // si el navegador bloquea la descarga, queda la imagen para guardarla a mano
+  $("foto").src = $("lienzo").toDataURL("image/png");
+  $("foto").hidden = false;
+  avisar("Si no se descargó, mantén presionada la imagen de abajo y guárdala.");
 });
 
 document.querySelectorAll("[data-panel]").forEach(b => b.onclick = () => {
